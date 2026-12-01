@@ -74,7 +74,11 @@ export default function AtencionPanel({ usuario, pedidos = [], onCambiarEstado, 
                 </div>
                 <div style={{ marginTop: '12px', display: 'flex', gap: '8px' }}>
                   <button
-                    onClick={() => onCambiarEstado(p.id, 'ENTREGADO', p.codigo_entrega)}
+                    onClick={() => {
+                      const codigo = window.prompt('Ingresa el código de entrega del alumno');
+                      if (codigo === null) return;
+                      onCambiarEstado(p.id, 'ENTREGADO', codigo);
+                    }}
                     style={{ backgroundColor: '#16a34a', color: 'white', border: 'none', padding: '10px 20px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', fontSize: '13px' }}
                   >
                     Marcar ENTREGADO
