@@ -75,6 +75,8 @@ export default function AdminPanel({
   const [tandas, setTandas] = useState([]);
   const [cargandoTandas, setCargandoTandas] = useState(false);
   const [errorTandas, setErrorTandas] = useState('');
+  const [fechaTandas, setFechaTandas] = useState(() => new Date().toLocaleDateString('en-CA'));
+  const [refrescarTandas, setRefrescarTandas] = useState(0);
   const [usuarios, setUsuarios] = useState([]);
   const [cargandoUsuarios, setCargandoUsuarios] = useState(false);
   const [errorUsuarios, setErrorUsuarios] = useState('');
@@ -100,13 +102,14 @@ export default function AdminPanel({
       });
       setMensajeTanda(`Tanda creada para ${new Date(tanda.hora_entrega).toLocaleString()}.`);
       setFormTanda({ horaEntrega: '', cupoMax: '10', cierre: '15' });
+      // Muestra el día de la tanda creada y vuelve a pedir la lista
+      setFechaTandas(formTanda.horaEntrega.slice(0, 10));
+      setRefrescarTandas((n) => n + 1);
     } catch (error) {
       setErrorTanda(true);
       setMensajeTanda(error.message || 'No se pudo crear la tanda.');
     }
   };
-
-  const hoyStr = () => new Date().toLocaleDateString("en-CA");
 
   useEffect(() => {
     let activo = true;
@@ -114,7 +117,7 @@ export default function AdminPanel({
       setCargandoTandas(true);
       setErrorTandas('');
       try {
-        const data = await api.getTandas(hoyStr());
+        const data = await api.getTandas(fechaTandas);
         if (activo) setTandas(Array.isArray(data) ? data : []);
       } catch (error) {
         if (activo) setErrorTandas(error.message || 'No se pudieron cargar las tandas.');
@@ -124,13 +127,12 @@ export default function AdminPanel({
     };
     cargar();
     return () => { activo = false; };
-  }, []);
+  }, [fechaTandas, refrescarTandas]);
 
   const handleEliminarTanda = async (id) => {
     try {
       await api.eliminarTanda(id);
-      const data = await api.getTandas(hoyStr());
-      setTandas(Array.isArray(data) ? data : []);
+      setRefrescarTandas((n) => n + 1);
     } catch (error) {
       setErrorTandas(error.message || 'No se pudo eliminar la tanda.');
     }
@@ -561,8 +563,15 @@ export default function AdminPanel({
             {/* Listado de tandas del día */}
             <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: '#111827', margin: '0 0 8px 0' }}>Franjas del día</h3>
             <p style={{ color: '#6b7280', fontSize: '13px', marginBottom: '20px' }}>
-              Tandas registradas para hoy con su cupo de recojo.
+              Tandas registradas en la fecha elegida con su cupo de recojo.
             </p>
+            <input
+              type="date"
+              aria-label="Fecha de las tandas"
+              value={fechaTandas}
+              onChange={(e) => e.target.value && setFechaTandas(e.target.value)}
+              style={{ padding: '9px 12px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px', marginBottom: '16px' }}
+            />
 
             {cargandoTandas && <p style={{ color: '#6b7280', fontSize: '14px' }}>Cargando tandas...</p>}
             {errorTandas && (
@@ -573,7 +582,7 @@ export default function AdminPanel({
 
             {!cargandoTandas && !errorTandas && (
               tandas.length === 0 ? (
-                <p style={{ color: '#6b7280', fontSize: '14px' }}>No hay tandas registradas para hoy.</p>
+                <p style={{ color: '#6b7280', fontSize: '14px' }}>No hay tandas registradas para esta fecha.</p>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {tandas.map((t) => (
