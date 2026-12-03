@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatearFechaHora } from '../utils/fechas';
 
 export default function CarritoCompras({
   carrito,
@@ -70,7 +71,7 @@ export default function CarritoCompras({
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 380px', gap: '24px', alignItems: 'start' }}>
-          
+
           {/* Lista de Productos */}
           <div>
             {carrito.map((item) => {
@@ -166,12 +167,12 @@ export default function CarritoCompras({
 
           {/* Columna Derecha: Franja Horaria, Método de Pago (Pago en Caja) y Resumen */}
           <div style={{ backgroundColor: 'white', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '20px', boxShadow: '0 2px 6px rgba(0,0,0,0.05)' }}>
-            
+
             {/* FRANJA HORARIA */}
             <h3 style={{ fontSize: '15px', fontWeight: 'bold', color: '#111827', margin: '0 0 12px 0' }}>
               1. Franja Horaria de Recojo (10 min)
             </h3>
-            
+
             {errorFranja && (
               <div style={{ backgroundColor: '#fee2e2', color: '#b91c1c', padding: '8px 12px', borderRadius: '6px', fontSize: '13px', marginBottom: '12px' }}>
                 {errorFranja}
@@ -183,6 +184,7 @@ export default function CarritoCompras({
                 <label
                   key={f.id}
                   style={{
+
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -202,7 +204,7 @@ export default function CarritoCompras({
                       disabled={f.cupos === 0}
                     />
                     <span style={{ fontSize: '13px', fontWeight: '500', color: f.cupos === 0 ? '#9ca3af' : '#111827' }}>
-                      {f.hora}
+                      {formatearFechaHora(f.hora)}
                     </span>
                   </div>
                   <span style={{ fontSize: '12px', fontWeight: 'bold', color: f.cupos === 0 ? '#dc2626' : '#16a34a' }}>

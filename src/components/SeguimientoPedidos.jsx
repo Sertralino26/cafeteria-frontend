@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatearFechaHora } from '../utils/fechas';
 
 export default function SeguimientoPedidos({
   pedidos = [],
@@ -86,7 +87,7 @@ export default function SeguimientoPedidos({
                       Pedido {pedido.id}
                     </span>
                     <span style={{ fontSize: '13px', color: '#6b7280' }}>
-                      Recojo: <strong>{pedido.hora_entrega}</strong>
+                      Recojo: <strong>{formatearFechaHora(pedido.hora_entrega)}</strong>
                       {pedido.codigo_entrega && <> | Código: <strong>{pedido.codigo_entrega}</strong></>}
                     </span>
                   </div>

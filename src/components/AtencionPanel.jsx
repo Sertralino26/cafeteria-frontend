@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { socket, enviarChat, getChatHistorial } from '../services/api';
+import { formatearFechaHora } from '../utils/fechas';
 
 export default function AtencionPanel({ usuario, pedidos = [], onCambiarEstado, onCerrarSesion }) {
   const nombreMostrar = typeof usuario === 'object' ? usuario?.nombre : usuario;
@@ -70,7 +71,7 @@ export default function AtencionPanel({ usuario, pedidos = [], onCambiarEstado, 
               <div key={p.id} style={{ backgroundColor: 'white', border: '1px solid #e5e7eb', borderRadius: '12px', padding: '20px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                   <span style={{ fontSize: '16px', fontWeight: 'bold', color: '#111827' }}>Pedido {p.id}</span>
-                  <span style={{ fontSize: '13px', color: '#6b7280' }}>Recojo: <strong>{p.hora_entrega}</strong></span>
+                  <span style={{ fontSize: '13px', color: '#6b7280' }}>Recojo: <strong>{formatearFechaHora(p.hora_entrega)}</strong></span>
                 </div>
                 <div style={{ marginTop: '12px', display: 'flex', gap: '8px' }}>
                   <button

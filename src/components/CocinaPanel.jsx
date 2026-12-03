@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { formatearFechaHora } from '../utils/fechas';
 import StaffChatBubble from './StaffChatBubble';
 
 export default function CocinaPanel({
@@ -155,7 +156,7 @@ export default function CocinaPanel({
                       👤 Cliente: <strong>{p.estudiante}</strong> ({p.codigoUtp})
                     </div>
                     <div style={{ fontSize: '13px', color: '#c8102e', fontWeight: 'bold', marginBottom: '12px' }}>
-                      ⏰ Franja Horaria Recojo: {p.franja}
+                      ⏰ Franja Horaria Recojo: {formatearFechaHora(p.franja)}
                     </div>
 
                     <hr style={{ border: 'none', borderTop: '1px solid #f3f4f6', margin: '12px 0' }} />

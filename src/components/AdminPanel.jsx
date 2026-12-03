@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../services/api';
+import { formatearFechaHora } from '../utils/fechas';
 import StaffChatBubble from './StaffChatBubble';
+import MenuSemana from './MenuSemana';
 
 export default function AdminPanel({
   usuario,
@@ -70,6 +72,14 @@ export default function AdminPanel({
   });
   const [mensajeTanda, setMensajeTanda] = useState('');
   const [errorTanda, setErrorTanda] = useState(false);
+  const [tandas, setTandas] = useState([]);
+  const [cargandoTandas, setCargandoTandas] = useState(false);
+  const [errorTandas, setErrorTandas] = useState('');
+  const [usuarios, setUsuarios] = useState([]);
+  const [cargandoUsuarios, setCargandoUsuarios] = useState(false);
+  const [errorUsuarios, setErrorUsuarios] = useState('');
+  const [usuarioEditando, setUsuarioEditando] = useState(null);
+  const [guardandoUsuario, setGuardandoUsuario] = useState(false);
 
   const handleCrearTanda = async (e) => {
     e.preventDefault();
@@ -96,47 +106,90 @@ export default function AdminPanel({
     }
   };
 
-  const [menuSemana, setMenuSemana] = useState(null);
-  const [formSemana, setFormSemana] = useState({ desde: '', fecha: '', productoId: '', stock: '' });
-  const [mensajeSemana, setMensajeSemana] = useState('');
-  const [errorSemana, setErrorSemana] = useState(false);
+  const hoyStr = () => new Date().toLocaleDateString("en-CA");
 
-  const handleCargarSemana = async () => {
-    setMensajeSemana('');
-    setErrorSemana(false);
+  useEffect(() => {
+    let activo = true;
+    const cargar = async () => {
+      setCargandoTandas(true);
+      setErrorTandas('');
+      try {
+        const data = await api.getTandas(hoyStr());
+        if (activo) setTandas(Array.isArray(data) ? data : []);
+      } catch (error) {
+        if (activo) setErrorTandas(error.message || 'No se pudieron cargar las tandas.');
+      } finally {
+        if (activo) setCargandoTandas(false);
+      }
+    };
+    cargar();
+    return () => { activo = false; };
+  }, []);
+
+  const handleEliminarTanda = async (id) => {
     try {
-      const semana = await api.getMenuSemana(formSemana.desde || undefined);
-      setMenuSemana(semana);
-      setMensajeSemana(`Semana cargada: ${semana.dias?.length || 0} días.`);
+      await api.eliminarTanda(id);
+      const data = await api.getTandas(hoyStr());
+      setTandas(Array.isArray(data) ? data : []);
     } catch (error) {
-      setErrorSemana(true);
-      setMensajeSemana(error.message || 'No se pudo cargar la semana.');
+      setErrorTandas(error.message || 'No se pudo eliminar la tanda.');
     }
   };
 
-  const handleGuardarDiaSemana = async (e) => {
-    e.preventDefault();
-    setMensajeSemana('');
-    setErrorSemana(false);
+  useEffect(() => {
+    if (pestañaActiva !== 'cuentas') return;
 
-    if (!formSemana.fecha || !formSemana.productoId) {
-      setErrorSemana(true);
-      setMensajeSemana('Indica la fecha y el ID del producto.');
-      return;
-    }
+    let activo = true;
 
+    const cargar = async () => {
+      setCargandoUsuarios(true);
+      setErrorUsuarios('');
+      try {
+        const data = await api.getUsuarios();
+        if (activo) setUsuarios(Array.isArray(data) ? data : []);
+      } catch (error) {
+        if (activo) setErrorUsuarios(error.message || 'No se pudieron cargar las cuentas.');
+      } finally {
+        if (activo) setCargandoUsuarios(false);
+      }
+    };
+    cargar();
+
+    return () => { activo = false; };
+  }, [pestañaActiva]);
+
+  const handleSuspenderUsuario = async (id) => {
     try {
-      await api.updateMenuSemana([{
-        fecha: formSemana.fecha,
-        items: [{
-          producto_id: Number(formSemana.productoId),
-          stock: formSemana.stock === '' ? null : Number(formSemana.stock)
-        }]
-      }]);
-      setMensajeSemana(`Menú del ${formSemana.fecha} actualizado.`);
+      await api.actualizarUsuario(id, { rol: 'SUSPENDIDO' });
+      const data = await api.getUsuarios();
+      setUsuarios(Array.isArray(data) ? data : []);
     } catch (error) {
-      setErrorSemana(true);
-      setMensajeSemana(error.message || 'No se pudo actualizar la semana.');
+      setErrorUsuarios(error.message || 'No se pudo suspender la cuenta.');
+    }
+  };
+
+  const handleEditarUsuarioClick = (u) => {
+    setUsuarioEditando({ id: u.id, nombre: u.nombre, email: u.email, password: '', rol: u.rol });
+  };
+
+  const handleActualizarUsuario = async (e) => {
+    e.preventDefault();
+    if (!usuarioEditando) return;
+    setGuardandoUsuario(true);
+    try {
+      await api.actualizarUsuario(usuarioEditando.id, {
+        nombre: usuarioEditando.nombre,
+        email: usuarioEditando.email,
+        password: usuarioEditando.password || undefined,
+        rol: usuarioEditando.rol
+      });
+      const data = await api.getUsuarios();
+      setUsuarios(Array.isArray(data) ? data : []);
+      setUsuarioEditando(null);
+    } catch (error) {
+      setErrorUsuarios(error.message || 'No se pudo actualizar la cuenta.');
+    } finally {
+      setGuardandoUsuario(false);
     }
   };
 
@@ -246,6 +299,21 @@ export default function AdminPanel({
             }}
           >
             Tandas
+          </button>
+          <button
+            onClick={() => setPestañaActiva('cuentas')}
+            style={{
+              padding: '10px 16px',
+              border: 'none',
+              background: 'none',
+              fontWeight: 'bold',
+              fontSize: '14px',
+              cursor: 'pointer',
+              color: pestañaActiva === 'cuentas' ? '#c8102e' : '#4b5563',
+              borderBottom: pestañaActiva === 'cuentas' ? '3px solid #c8102e' : 'none'
+            }}
+          >
+            Cuentas
           </button>
           <button
             onClick={() => { setPestañaActiva('reportes'); setCargandoReporte(true); setErrorReporte(''); }}
@@ -419,104 +487,7 @@ export default function AdminPanel({
         )}
 
         {pestañaActiva === 'semana' && (
-          <div style={{ backgroundColor: 'white', padding: '24px', borderRadius: '12px', border: '1px solid #e5e7eb', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: '#111827', margin: '0 0 8px 0' }}>
-              Menú de la semana
-            </h3>
-            <p style={{ color: '#6b7280', fontSize: '13px', marginBottom: '20px' }}>
-              Carga 7 días desde una fecha o reemplaza el menú de un día con un producto.
-            </p>
-
-            {mensajeSemana && (
-              <div style={{
-                backgroundColor: errorSemana ? '#fee2e2' : '#f0fdf4',
-                border: errorSemana ? '1px solid #fca5a5' : '1px solid #bbf7d0',
-                color: errorSemana ? '#b91c1c' : '#15803d',
-                padding: '10px 14px',
-                borderRadius: '6px',
-                fontSize: '13px',
-                marginBottom: '20px'
-              }}>
-                {mensajeSemana}
-              </div>
-            )}
-
-            <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: '24px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '6px' }}>Desde</label>
-                <input
-                  type="date"
-                  value={formSemana.desde}
-                  onChange={(e) => setFormSemana({ ...formSemana, desde: e.target.value })}
-                  style={{ padding: '9px 12px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px' }}
-                />
-              </div>
-              <button
-                type="button"
-                onClick={handleCargarSemana}
-                style={{ backgroundColor: '#374151', color: 'white', border: 'none', padding: '10px 18px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px' }}
-              >
-                Cargar semana
-              </button>
-            </div>
-
-            <form onSubmit={handleGuardarDiaSemana} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '20px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '6px' }}>Fecha del día</label>
-                <input
-                  type="date"
-                  value={formSemana.fecha}
-                  onChange={(e) => setFormSemana({ ...formSemana, fecha: e.target.value })}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px', boxSizing: 'border-box' }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '6px' }}>ID del producto</label>
-                <input
-                  type="number"
-                  min="1"
-                  value={formSemana.productoId}
-                  onChange={(e) => setFormSemana({ ...formSemana, productoId: e.target.value })}
-                  placeholder="Ej. 3"
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px', boxSizing: 'border-box' }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '6px' }}>Stock (vacío = sin límite)</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={formSemana.stock}
-                  onChange={(e) => setFormSemana({ ...formSemana, stock: e.target.value })}
-                  style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px', boxSizing: 'border-box' }}
-                />
-              </div>
-              <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-                <button
-                  type="submit"
-                  style={{ backgroundColor: '#c8102e', color: 'white', border: 'none', padding: '10px 20px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px' }}
-                >
-                  Guardar día
-                </button>
-              </div>
-            </form>
-
-            {menuSemana && (
-              <div style={{ marginTop: '24px' }}>
-                <h4 style={{ fontSize: '14px', fontWeight: 'bold', color: '#374151', margin: '0 0 12px 0' }}>
-                  {menuSemana.desde} a {menuSemana.hasta}
-                </h4>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px' }}>
-                  {menuSemana.dias?.map((dia) => (
-                    <div key={dia.fecha} style={{ padding: '12px', border: '1px solid #e5e7eb', borderRadius: '6px', backgroundColor: '#f9fafb' }}>
-                      <div style={{ fontSize: '13px', fontWeight: 'bold' }}>{dia.fecha}</div>
-                      <div style={{ fontSize: '12px', color: '#6b7280' }}>{dia.items?.length || 0} productos</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          <MenuSemana productos={productos} />
         )}
 
         {pestañaActiva === 'tandas' && (
@@ -586,6 +557,129 @@ export default function AdminPanel({
                 </button>
               </div>
             </form>
+
+            {/* Listado de tandas del día */}
+            <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: '#111827', margin: '0 0 8px 0' }}>Franjas del día</h3>
+            <p style={{ color: '#6b7280', fontSize: '13px', marginBottom: '20px' }}>
+              Tandas registradas para hoy con su cupo de recojo.
+            </p>
+
+            {cargandoTandas && <p style={{ color: '#6b7280', fontSize: '14px' }}>Cargando tandas...</p>}
+            {errorTandas && (
+              <div style={{ backgroundColor: '#fee2e2', border: '1px solid #fca5a5', color: '#b91c1c', padding: '10px 14px', borderRadius: '6px', fontSize: '13px', marginBottom: '20px' }}>
+                {errorTandas}
+              </div>
+            )}
+
+            {!cargandoTandas && !errorTandas && (
+              tandas.length === 0 ? (
+                <p style={{ color: '#6b7280', fontSize: '14px' }}>No hay tandas registradas para hoy.</p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {tandas.map((t) => (
+                    <div key={t.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', border: '1px solid #e5e7eb', borderRadius: '6px', backgroundColor: '#f9fafb' }}>
+                      <div>
+                        <div style={{ fontSize: '14px', fontWeight: 'bold', color: '#111827' }}>{formatearFechaHora(t.hora_entrega)}</div>
+                        <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                          Cupo: {t.cupo_max} | Usados: {t.cupos_usados} | Disponibles: {t.cupos_disponibles} | Cierre: {t.cierre_minutos_antes} min
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleEliminarTanda(t.id)}
+                        style={{ backgroundColor: '#fee2e2', color: '#b91c1c', border: 'none', padding: '8px 14px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', fontSize: '13px' }}
+                      >
+                        Eliminar
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )
+            )}
+          </div>
+        )}
+
+        {pestañaActiva === 'cuentas' && (
+          <div style={{ backgroundColor: 'white', padding: '24px', borderRadius: '12px', border: '1px solid #e5e7eb', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: '#111827', margin: '0 0 8px 0' }}>
+              Gestión de Cuentas
+            </h3>
+            <p style={{ color: '#6b7280', fontSize: '13px', marginBottom: '20px' }}>
+              Administra las cuentas de usuario y su estado.
+            </p>
+
+            {cargandoUsuarios && <p style={{ color: '#6b7280', fontSize: '14px' }}>Cargando cuentas...</p>}
+            {errorUsuarios && (
+              <div style={{ backgroundColor: '#fee2e2', border: '1px solid #fca5a5', color: '#b91c1c', padding: '10px 14px', borderRadius: '6px', fontSize: '13px', marginBottom: '20px' }}>
+                {errorUsuarios}
+              </div>
+            )}
+
+            {!cargandoUsuarios && !errorUsuarios && (
+              usuarios.length === 0 ? (
+                <p style={{ color: '#6b7280', fontSize: '14px' }}>No hay cuentas registradas.</p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {usuarios.map((u) => (
+                    <div key={u.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', border: '1px solid #e5e7eb', borderRadius: '6px', backgroundColor: '#f9fafb' }}>
+                      <div>
+                        <div style={{ fontSize: '14px', fontWeight: 'bold', color: '#111827' }}>
+                          {u.nombre} <span style={{ fontSize: '12px', color: '#6b7280' }}>({u.email})</span>
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                          Rol: {u.rol}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleEditarUsuarioClick(u)}
+                        style={{ backgroundColor: '#eff6ff', color: '#1d4ed8', border: 'none', padding: '8px 14px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer', fontSize: '13px', marginRight: '8px' }}
+                      >
+                        Editar
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )
+            )}
+          </div>
+        )}
+
+            {usuarioEditando && (
+              <div style={{ backgroundColor: '#f9fafb', padding: '20px', borderRadius: '12px', border: '1px solid #e5e7eb', marginTop: '24px' }}>
+                <h3 style={{ fontSize: '16px', fontWeight: 'bold', color: '#111827', margin: '0 0 16px 0' }}>
+                  Editar Cuenta
+                </h3>
+                <form onSubmit={handleActualizarUsuario}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '6px' }}>Nombre</label>
+                      <input type="text" value={usuarioEditando.nombre} onChange={(e) => setUsuarioEditando({ ...usuarioEditando, nombre: e.target.value })} style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px', boxSizing: 'border-box' }} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '6px' }}>Email</label>
+                      <input type="email" value={usuarioEditando.email} onChange={(e) => setUsuarioEditando({ ...usuarioEditando, email: e.target.value })} style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px', boxSizing: 'border-box' }} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '6px' }}>Nueva contraseña (opcional)</label>
+                      <input type="password" value={usuarioEditando.password} onChange={(e) => setUsuarioEditando({ ...usuarioEditando, password: e.target.value })} style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px', boxSizing: 'border-box' }} />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#374151', marginBottom: '6px' }}>Rol</label>
+                      <select value={usuarioEditando.rol} onChange={(e) => setUsuarioEditando({ ...usuarioEditando, rol: e.target.value })} style={{ width: '100%', padding: '9px 12px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '14px', boxSizing: 'border-box', backgroundColor: 'white' }}>
+                        <option value="ALUMNO">ALUMNO</option>
+                        <option value="COCINA">COCINA</option>
+                        <option value="ATENCION">ATENCION</option>
+                        <option value="ADMIN">ADMIN</option>
+                        <option value="SUSPENDIDO">SUSPENDIDO</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
+                    <button type="submit" disabled={guardandoUsuario} style={{ backgroundColor: '#c8102e', color: 'white', border: 'none', padding: '10px 20px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer' }}>Guardar</button>
+                    <button type="button" onClick={() => setUsuarioEditando(null)} style={{ backgroundColor: '#f3f4f6', color: '#374151', border: 'none', padding: '10px 20px', borderRadius: '6px', fontWeight: 'bold', cursor: 'pointer' }}>Cancelar</button>
+                  </div>
+                </form>
           </div>
         )}
 

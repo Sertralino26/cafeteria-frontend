@@ -183,9 +183,9 @@ export default function App() {
       setUsuarioAutenticado(res.usuario);
       setRolUsuario(normalizarRol(res.usuario.rol));
       setVistaActual('menu');
-      return true;
+      return { exito: true, usuario: res.usuario };
     } catch (error) {
-      return false;
+      return { exito: false, error: error.message || 'Correo o contraseña incorrectos.' };
     }
   };
 

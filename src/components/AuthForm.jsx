@@ -16,7 +16,7 @@ export default function AuthForm({ onLogin }) {
   const [errorRegistro, setErrorRegistro] = useState('');
   const [exitoRegistro, setExitoRegistro] = useState('');
 
-  const handleLoginSubmit = (e) => {
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setErrorLogin('');
 
@@ -25,9 +25,15 @@ export default function AuthForm({ onLogin }) {
       return;
     }
 
-    const exito = onLogin(codigoLogin.trim(), passwordLogin.trim());
-    if (!exito) {
-      setErrorLogin('Correo o contraseña incorrectos.');
+    const resultado = await onLogin(codigoLogin.trim(), passwordLogin.trim());
+    if (!resultado?.exito) {
+      const mensaje = resultado?.error || 'Correo o contraseña incorrectos.';
+      const esSuspension = /suspend/i.test(mensaje);
+      setErrorLogin(
+        esSuspension
+          ? 'Tu cuenta está suspendida. No puedes iniciar sesión en este momento.'
+          : mensaje
+      );
     }
   };
 

@@ -146,12 +146,26 @@ export const api = {
     }),
 
   // Tandas
-  getTandas: () => request('/tandas'),
+  getTandas: (fecha) => request(fecha ? `/tandas?fecha=${encodeURIComponent(fecha)}` : '/tandas'),
 
   crearTanda: (tanda) =>
     request('/tandas', {
       method: 'POST',
       body: JSON.stringify(tanda)
+    }),
+
+  eliminarTanda: (id) =>
+    request(`/tandas/${encodeURIComponent(id)}`, {
+      method: 'DELETE'
+    }),
+
+  // Usuarios
+  getUsuarios: () => request('/usuarios'),
+
+  actualizarUsuario: (id, usuario) =>
+    request(`/usuarios/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(usuario)
     }),
 
   // Pedidos (Con encodeURIComponent para evitar que '#' corte la URL)
