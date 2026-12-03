@@ -125,7 +125,7 @@ export const api = {
 
   actualizarProducto: (id, producto) =>
     request(`/productos/${encodeURIComponent(id)}`, {
-      method: 'PUT',
+      method: 'PATCH',
       body: JSON.stringify(producto)
     }),
 
